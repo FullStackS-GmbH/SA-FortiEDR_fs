@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-We take the security of the `FULLSTACKS Add-on for <SERVICE>` seriously.
+We take the security of the `FULLSTACKS Add-on for FortiEDR` seriously.
 If you believe you've found a security vulnerability, please follow these steps to report it:
 
 ### Direct Reporting Process
@@ -27,7 +27,7 @@ If you believe you've found a security vulnerability, please follow these steps 
 
 ## Supported Versions
 
-Only the latest release of `FULLSTACKS Add-on for <SERVICE>` receives security updates.
+Only the latest release of `FULLSTACKS Add-on for FortiEDR` receives security updates.
 We encourage users to stay updated with the latest version.
 
 ## Security Updates
@@ -42,4 +42,4 @@ Security updates will be announced through:
 
 We appreciate the responsible disclosure of security vulnerabilities and will acknowledge researchers who report valid
 security issues.
-Thank you for helping keep the `FULLSTACKS Add-on for <SERVICE>` and its users secure!
+Thank you for helping keep the `FULLSTACKS Add-on for FortiEDR` and its users secure!
