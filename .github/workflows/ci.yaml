@@ -31,12 +31,12 @@ jobs:
     with:
       version: ${{ needs.semver.outputs.version }}
 
-  publish:
-    needs: [ semver, build, release ]
-    permissions:
-      actions: read
-      contents: read
-    uses: FullStackS-GmbH/splunk-workflows/.github/workflows/publish.yaml@v1.6.8
-    with:
-      VERSION: ${{ needs.semver.outputs.version }}
-    secrets: inherit
+#  publish:
+#    needs: [ semver, build, release ]
+#    permissions:
+#      actions: read
+#      contents: read
+#    uses: FullStackS-GmbH/splunk-workflows/.github/workflows/publish.yaml@v1.6.8
+#    with:
+#      VERSION: ${{ needs.semver.outputs.version }}
+#    secrets: inherit
