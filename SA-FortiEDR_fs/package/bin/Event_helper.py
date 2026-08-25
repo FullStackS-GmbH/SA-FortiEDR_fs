@@ -2,7 +2,10 @@ import json
 import logging
 
 from solnlib import conf_manager, log
+from solnlib.modular_input import checkpointer
+from FortiEDR_API import get_fortiedr_account, FortiEDRCredentials, FortiEDRAPI
 from splunklib import modularinput as smi
+from datetime import datetime
 
 
 ADDON_NAME = "SA-FortiEDR_fs"
@@ -12,27 +15,11 @@ def logger_for_input(input_name: str) -> logging.Logger:
     return log.Logs().get_logger(f"{ADDON_NAME.lower()}_{input_name}")
 
 
-def get_account_api_key(session_key: str, account_name: str):
-    cfm = conf_manager.ConfManager(
-        session_key,
-        ADDON_NAME,
-        realm=f"__REST_CREDENTIAL__#{ADDON_NAME}#configs/conf-sa-fortiedr_fs_account",
-    )
-    account_conf_file = cfm.get_conf("sa-fortiedr_fs_account")
-    return account_conf_file.get(account_name).get("api_key")
-
-
-def get_data_from_api(logger: logging.Logger, api_key: str):
-    logger.info("Getting data from an external API")
-    dummy_data = [
-        {
-            "line1": "hello",
-        },
-        {
-            "line2": "world",
-        },
-    ]
-    return dummy_data
+def get_data_from_api(
+    logger: logging.Logger, forti_api: FortiEDRAPI, start_date: datetime
+):
+    logger.info("Getting Event data via FortiEDR API")
+    return forti_api.fetch_events(start_date)
 
 
 def validate_input(definition: smi.ValidationDefinition):
@@ -40,17 +27,6 @@ def validate_input(definition: smi.ValidationDefinition):
 
 
 def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
-    # inputs.inputs is a Python dictionary object like:
-    # {
-    #   "Event://<input_name>": {
-    #     "account": "<account_name>",
-    #     "disabled": "0",
-    #     "host": "$decideOnStartup",
-    #     "index": "<index_name>",
-    #     "interval": "<interval_value>",
-    #     "python.version": "python3",
-    #   },
-    # }
     for input_name, input_item in inputs.inputs.items():
         normalized_input_name = input_name.split("/")[-1]
         logger = logger_for_input(normalized_input_name)
@@ -64,9 +40,16 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             )
             logger.setLevel(log_level)
             log.modular_input_start(logger, normalized_input_name)
-            api_key = get_account_api_key(session_key, input_item.get("account"))
-            data = get_data_from_api(logger, api_key)
-            sourcetype = "dummy-data"
+            checkpoint = checkpointer.KVStoreCheckpointer(
+                normalized_input_name, session_key, ADDON_NAME
+            )
+            fortiedr_account = get_fortiedr_account(
+                session_key, input_item.get("account")
+            )
+            forti_api = FortiEDRAPI(fortiedr_account, logger, checkpoint)
+            start_date = datetime.strptime(input_item.get("start_date"), "%Y-%m-%d")
+            data = get_data_from_api(logger, forti_api, start_date)
+            sourcetype = "FortiEDR:Event"
             for line in data:
                 event_writer.write_event(
                     smi.Event(
@@ -88,6 +71,6 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             log.log_exception(
                 logger,
                 e,
-                "my custom error type",
+                "FortiEDR Event Exception",
                 msg_before="Exception raised while ingesting data for demo_input: ",
             )

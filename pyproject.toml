@@ -5,6 +5,7 @@ description = "Generic Pyproject for Splunk Add-ons"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "requests>=2.34.2",
     "solnlib==8.1.0",
     "splunk-sdk==3.0.0",
     "splunktaucclib==8.2.0",
