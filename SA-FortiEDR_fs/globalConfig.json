@@ -633,9 +633,9 @@
     "meta": {
         "name": "SA-FortiEDR_fs",
         "restRoot": "SA-FortiEDR_fs",
-        "version": "0.0.1",
+        "version": "0.0.0",
         "displayName": "FULLSTACKS Add-on for FortiEDR",
-        "schemaVersion": "0.0.8",
+        "schemaVersion": "0.0.10",
         "supportedThemes": [
             "light",
             "dark"
