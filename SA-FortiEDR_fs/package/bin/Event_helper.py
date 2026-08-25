@@ -3,7 +3,7 @@ import logging
 
 from solnlib import conf_manager, log
 from solnlib.modular_input import checkpointer
-from FortiEDR_API import get_fortiedr_account, FortiEDRCredentials, FortiEDRAPI
+from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
 from datetime import datetime
 
