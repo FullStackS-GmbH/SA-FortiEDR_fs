@@ -1,48 +1,48 @@
 import json
 import logging
 import traceback
+from base64 import b64encode
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
+from requests.auth import HTTPBasicAuth
 
 import requests
-from requests.auth import HTTPBasicAuth
 from solnlib import conf_manager
 
 ADDON_NAME = "SA-FortiEDR_fs"
 
 
-def get_fortiedr_account(
-    session_key: str,
-    account_name: str,
-    logger: Optional[logging.Logger] = None,
-):
-    if logger is None:
-        logger = logging.getLogger(__name__)
+def _normalize_conf_string(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
 
+
+def get_fortiedr_account(
+    session_key: str, account_name: str, logger: logging.Logger
+) -> "FortiEDRCredentials":
     cfm = conf_manager.ConfManager(
         session_key,
         ADDON_NAME,
         realm=f"__REST_CREDENTIAL__#{ADDON_NAME}#configs/conf-sa-fortiedr_fs_account",
     )
-    logger.info(f"Getting FortiEDR account credentials for account: {account_name}")
+    logger.debug(f"Getting FortiEDR account credentials for account: {account_name}")
     account_conf_file = cfm.get_conf("sa-fortiedr_fs_account")
     account_conf = account_conf_file.get(account_name)
     if account_conf is None:
         raise KeyError(f"No FortiEDR account configuration found for: {account_name}")
 
-    username = str(account_conf.get("username"))
-    password = str(account_conf.get("password"))
-    hostname = str(account_conf.get("hostname"))
+    username = _normalize_conf_string(account_conf.get("username"))
+    password = _normalize_conf_string(account_conf.get("password"))
+    hostname = _normalize_conf_string(account_conf.get("hostname"))
     organizations = account_conf.get("organizations", [])
     if isinstance(organizations, str):
         organizations = [
             item.strip() for item in organizations.split(",") if item.strip()
         ]
-    elif not isinstance(organizations, list):
-        organizations = [str(organizations)]
 
     if username and password and hostname and organizations:
-        logger.info(
+        logger.debug(
             f"Successfully fetched FortiEDR account credentials for account: {account_name}"
         )
         return FortiEDRCredentials(username, password, hostname, organizations)
@@ -54,14 +54,13 @@ class FortiEDRCredentials:
     def __init__(
         self, username: str, password: str, hostname: str, organizations: list
     ):
-        self.username = username
-        self.password = password
+        self.auth = HTTPBasicAuth(username, password)
         self.hostname = (
-            hostname if hostname.startswith("https://") else "https://" + hostname
+            hostname.rstrip("/")
+            if hostname.startswith("https://")
+            else "https://" + hostname
         )
-        self.organizations = (
-            organizations if isinstance(organizations, list) else [organizations]
-        )
+        self.organizations = organizations
 
     def __getattr__(self, name):
         if name in self.__dict__:
@@ -72,48 +71,18 @@ class FortiEDRCredentials:
 
 
 class FortiEDRAPI:
-    def __init__(
-        self, credentials: FortiEDRCredentials, logger: logging.Logger, checkpointer
-    ):
+    def __init__(self, credentials: FortiEDRCredentials, logger: logging.Logger):
         self.credentials = credentials
-        self.logger = logger or logging.getLogger(__name__)
-        self.checkpointer = checkpointer
-        self.base_url = self.credentials.hostname.rstrip("/")
-        self.token = None
-        self.auth = HTTPBasicAuth(self.credentials.username, self.credentials.password)
-        self.authenticate()
+        self.logger = logger
 
-    def authenticate(self):
-        self.logger.info("Authenticating with FortiEDR API")
-        self.token = self.credentials.username
-        self.logger.info("Successfully authenticated with FortiEDR API")
-        return self.token
-
-    def fetch_events(self, start_date: datetime):
+    def fetch_events(self, start_date: datetime, end_date: datetime):
         organizations = self.credentials.organizations or []
-        last_checkpoint = (
-            self.checkpointer.get("forti_last_fetched_events")
-            if self.checkpointer
-            else None
-        )
-
-        if last_checkpoint is None:
-            from_datetime = datetime.now() - timedelta(days=30)
-        else:
-            from_datetime = datetime.fromtimestamp(float(last_checkpoint))
-
-        if start_date is not None:
-            from_datetime = max(from_datetime, start_date)
-
-        from_time = from_datetime.strftime("%Y-%m-%d %H:%M:%S")
-        to = datetime.now()
-        to_time = to.strftime("%Y-%m-%d %H:%M:%S")
-
+        from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
+        to_time = end_date.strftime("%Y-%m-%d %H:%M:%S")
         self.logger.info(
             f"Fetching events with last seen between {from_time} and {to_time}"
         )
         results = []
-
         for organization in organizations:
             request_params = {
                 "organization": organization,
@@ -121,44 +90,30 @@ class FortiEDRAPI:
                 "lastSeenTo": to_time,
             }
             fetches = [
-                (
-                    "events",
-                    self.doPagedRequest(
-                        endpoint="/events/list-events", inputParams=request_params
-                    ),
-                ),
-                (
-                    "application events",
-                    self.doPagedRequest(
-                        endpoint="/events/list-events",
-                        inputParams={**request_params, "applicationControl": True},
-                    ),
-                ),
-                (
-                    "archived events",
-                    self.doPagedRequest(
-                        endpoint="/events/list-events",
-                        inputParams={**request_params, "archived": True},
-                    ),
-                ),
+                request_params,
+                {**request_params, "applicationControl": "true"},
+                {**request_params, "archived": "true"},
             ]
+            endpoint = "/management-rest/events/list-events"
 
             error_counter = 0
-            for label, result in fetches:
-                status, payload = result
+            for params in fetches:
+                status, payload = self.do_request(endpoint, params)
                 if status:
                     results.extend(payload if isinstance(payload, list) else [payload])
                 else:
                     self.logger.error(
-                        f"There was an error with fetching the {label}: {payload}"
+                        "There was an error with fetching Events for organization=%s endpoint=%s params=%s error=%s",
+                        organization,
+                        endpoint,
+                        json.dumps(params, sort_keys=True, default=str),
+                        payload,
                     )
                     error_counter += 1
 
             if error_counter == len(fetches):
                 return None
 
-        if self.checkpointer is not None:
-            self.checkpointer.update("forti_last_fetched_events", to.timestamp())
         return results
 
     def doPagedRequest(
@@ -206,46 +161,84 @@ class FortiEDRAPI:
 
         return True, full_response
 
-    def _parse_response(self, response: Any):
-        if hasattr(response, "json"):
-            try:
-                payload = response.json()
-                return payload
-            except ValueError:
-                return response.text
-        if isinstance(response, str):
-            try:
-                return json.loads(response)
-            except json.JSONDecodeError:
-                return response
-        return response
+    def doPagedRequest(
+        self,
+        endpoint: str,
+        inputParams: dict,
+        pagingIndex: int = 0,
+        onlyCurrentPage: bool = False,
+        itemsPerPage: int = 1000,
+    ):
+        url = f"{self.credentials.hostname}{endpoint}"
+        input_params = inputParams
+        should_continue = True
 
-    def do_request(self, inputParams: dict, url: str = None):
+        fullResponse = ""
+        responseStatus = True
+
+        try:
+            while should_continue:
+                input_params["pageNumber"] = pagingIndex
+                input_params["itemsPerPage"] = itemsPerPage
+                if onlyCurrentPage:
+                    return self.do_request(url, input_params)
+
+                status, response = self.do_request(url, input_params)
+
+                if status is True:
+                    byte_data = bytes(response.text, "utf-8")  # Convert to actual bytes
+                    text = byte_data.decode("utf-8")
+                    requestItems = len(json.loads(text))
+
+                    # translate to a valid json again afte aggregation
+                    if requestItems > 0:
+                        fullResponse += text[1:-1]  # we cut the first and last []
+
+                    if requestItems != itemsPerPage:
+                        should_continue = False
+                    else:
+                        # make it a valid json again
+                        fullResponse += ","
+                else:
+                    should_continue = False
+
+                if should_continue:
+                    pagingIndex += 1
+
+        except Exception:
+            self.logger.error(traceback.format_exc())
+            responseStatus = False
+
+        # we return the last response back, but with the text of
+        # the entire response
+        fullResponse = "[" + fullResponse.rstrip(",") + "]"
+        return responseStatus, fullResponse
+
+    def do_request(self, url: str, inputParams: dict):
         """
         :return: (true if succeed, response)
                  (false if failed, exception as string)
         """
-        if url is None:
-            url = self.base_url
 
         try:
             response = requests.get(
                 url,
                 params=inputParams,
-                auth=self.auth,
+                auth=self.credentials.auth,
                 verify=False,
-                timeout=60,
             )
             if response.status_code != 200:
+                http_code_str = requests.status_codes._codes[response.status_code][0]
+                self.logger.error(response.text)
                 try:
-                    err_dict = response.json()
-                    error_message = err_dict.get("errorMessage", str(err_dict))
-                except ValueError:
-                    error_message = response.text
-                return (
-                    False,
-                    f"Error: HTTP status {response.status_code} - {error_message}",
+                    errDict = json.loads(response.text)
+                    responseError = errDict["errorMessage"]
+                except Exception:
+                    responseError = "unknown"
+                return False, "Error: HTTP status {} - {}, response error {}".format(
+                    response.status_code, http_code_str, responseError
                 )
-            return True, response
-        except Exception as exc:
-            return False, str(exc)
+            else:
+                return True, response
+        except Exception as e:
+            return False, str(e)
