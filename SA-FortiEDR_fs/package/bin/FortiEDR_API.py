@@ -1,8 +1,7 @@
 import json
 import logging
 import traceback
-from base64 import b64encode
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 from requests.auth import HTTPBasicAuth
 
