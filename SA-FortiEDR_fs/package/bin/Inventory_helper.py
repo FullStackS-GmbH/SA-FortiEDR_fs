@@ -1,10 +1,9 @@
 import json
 import logging
 
+from FortiEDR_API import FortiEDRAPI, get_fortiedr_account
 from solnlib import conf_manager, log
-from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
-from datetime import datetime, timedelta
 
 
 ADDON_NAME = "SA-FortiEDR_fs"
@@ -73,5 +72,5 @@ def stream_events(inputs: smi.InputDefinition, ew: smi.EventWriter):
                 logger,
                 e,
                 "FortiEDR Inventory Exception",
-                msg_before="Exception raised while ingesting data for demo_input: ",
+                msg_before=f"Exception raised while ingesting data for {input_name}: ",
             )
