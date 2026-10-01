@@ -204,8 +204,9 @@ class FortiEDRAPI:
                     responseError = errDict["errorMessage"]
                 except Exception:
                     responseError = "unknown"
-                return False, "Error: HTTP status {} - {}, response error {}".format(
-                    response.status_code, http_code_str, responseError
+                return (
+                    False,
+                    f"Error: HTTP status {response.status_code} - {http_code_str}, response error {responseError}",
                 )
             else:
                 return True, response

@@ -5,7 +5,7 @@ from solnlib import conf_manager, log
 from solnlib.modular_input import checkpointer
 from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 
 ADDON_NAME = "SA-FortiEDR_fs"
 
@@ -52,14 +52,16 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             start_date_checkpointed = str(checkpoint.get("forti_last_fetched_events"))
             if start_date_checkpointed is None:
                 if input_item.get("start_date") is None:
-                    start_date = datetime.now() - timedelta(days=30)
+                    start_date = datetime.now(tz=UTC) - timedelta(days=30)
                 else:
                     start_date = datetime.strptime(
                         input_item.get("startDate"), "%Y-%m-%d"
-                    )
+                    ).replace(tzinfo=UTC)
             else:
-                start_date = datetime.fromtimestamp(float(start_date_checkpointed))
-            end_date = datetime.now()
+                start_date = datetime.fromtimestamp(
+                    float(start_date_checkpointed), tz=UTC
+                )
+            end_date = datetime.now(tz=UTC)
             data = get_data_from_api(logger, forti_api, start_date, end_date)
             sourcetype = "FortiEDR:Event"
             for line in data:
