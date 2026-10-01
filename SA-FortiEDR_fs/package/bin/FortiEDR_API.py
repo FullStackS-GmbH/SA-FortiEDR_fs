@@ -74,6 +74,21 @@ class FortiEDRAPI:
         self.credentials = credentials
         self.logger = logger
 
+    def fetch_inventory(self):
+        organizations = self.credentials.organizations
+        results = []
+        for organization in organizations:
+            collectors = self.doPagedRequest(
+                endpoint="/inventory/list-collectors",
+                inputParams={"organization": organization},
+            )
+            if collectors[0]:
+                results.append(collectors[1])
+            else:
+                self.logger.error(f"There was an error: {collectors[1]}")
+                return None
+        return results
+
     def fetch_events(self, start_date: datetime, end_date: datetime):
         organizations = self.credentials.organizations or []
         from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
@@ -114,51 +129,6 @@ class FortiEDRAPI:
                 return None
 
         return results
-
-    def doPagedRequest(
-        self,
-        endpoint: str,
-        inputParams: dict,
-        pagingIndex: int = 0,
-        onlyCurrentPage: bool = False,
-        itemsPerPage: int = 1000,
-    ):
-        url = self.base_url + endpoint
-        input_params = dict(inputParams)
-        full_response = []
-
-        try:
-            while True:
-                params = dict(input_params)
-                params["pageNumber"] = pagingIndex
-                params["itemsPerPage"] = itemsPerPage
-
-                if onlyCurrentPage:
-                    return self.do_request(params, url)
-
-                status, response = self.do_request(params, url)
-                if not status:
-                    return False, response
-
-                payload = self._parse_response(response)
-                if payload is None:
-                    return False, "Empty response body"
-
-                if isinstance(payload, list):
-                    full_response.extend(payload)
-                    if len(payload) < itemsPerPage:
-                        break
-                else:
-                    full_response.append(payload)
-                    break
-
-                pagingIndex += 1
-
-        except Exception:
-            self.logger.error(traceback.format_exc())
-            return False, traceback.format_exc()
-
-        return True, full_response
 
     def doPagedRequest(
         self,

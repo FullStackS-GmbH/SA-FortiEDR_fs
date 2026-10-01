@@ -5,8 +5,7 @@ from solnlib import conf_manager, log
 from solnlib.modular_input import checkpointer
 from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
-from datetime import datetime
-
+from datetime import datetime, timedelta
 
 ADDON_NAME = "SA-FortiEDR_fs"
 
@@ -50,7 +49,16 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 session_key, input_item.get("account"), logger
             )
             forti_api = FortiEDRAPI(fortiedr_account, logger)
-            start_date = datetime.strptime(input_item.get("startDate"), "%Y-%m-%d")
+            start_date_checkpointed = str(checkpoint.get("forti_last_fetched_events"))
+            if start_date_checkpointed is None:
+                if input_item.get("start_date") is None:
+                    start_date = datetime.now() - timedelta(days=30)
+                else:
+                    start_date = datetime.strptime(
+                        input_item.get("startDate"), "%Y-%m-%d"
+                    )
+            else:
+                start_date = datetime.fromtimestamp(float(start_date_checkpointed))
             end_date = datetime.now()
             data = get_data_from_api(logger, forti_api, start_date, end_date)
             sourcetype = "FortiEDR:Event"
@@ -70,6 +78,7 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 input_item.get("index"),
                 account=input_item.get("account"),
             )
+            checkpoint.update("forti_last_fetched_events", end_date.timestamp())
             log.modular_input_end(logger, normalized_input_name)
         except Exception as e:
             log.log_exception(
