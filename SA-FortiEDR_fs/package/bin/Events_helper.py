@@ -49,18 +49,19 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 session_key, input_item.get("account"), logger
             )
             forti_api = FortiEDRAPI(fortiedr_account, logger)
-            start_date_checkpointed = str(checkpoint.get("forti_last_fetched_events"))
-            if start_date_checkpointed is None:
-                if input_item.get("start_date") is None:
-                    start_date = datetime.now(tz=UTC) - timedelta(days=30)
-                else:
-                    start_date = datetime.strptime(
-                        input_item.get("startDate"), "%Y-%m-%d"
-                    ).replace(tzinfo=UTC)
-            else:
+
+            start_date_checkpointed = checkpoint.get("forti_last_fetched_exceptions")
+            configured_start_date = input_item.get("startDate")
+            if start_date_checkpointed is not None:
                 start_date = datetime.fromtimestamp(
                     float(start_date_checkpointed), tz=UTC
                 )
+            elif configured_start_date:
+                start_date = datetime.strptime(
+                    configured_start_date, "%Y-%m-%d"
+                ).replace(tzinfo=UTC)
+            else:
+                start_date = datetime.now(tz=UTC) - timedelta(days=30)
             end_date = datetime.now(tz=UTC)
             data = get_data_from_api(logger, forti_api, start_date, end_date)
             sourcetype = "FortiEDR:Events"

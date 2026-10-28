@@ -92,7 +92,7 @@ class FortiEDRAPI:
     def fetch_aggregators(self):
         organizations = self.credentials.organizations
         results = []
-        url = self.credentials.hostname + "/inventory/list-aggregators"
+        url = f"{self.credentials.hostname}/inventory/list-aggregators"
         for organization in organizations:
             aggregators = self.do_request(
                 url=url,
@@ -108,7 +108,7 @@ class FortiEDRAPI:
     def fetch_cores(self):
         organizations = self.credentials.organizations
         results = []
-        url = self.credentials.hostname + "/inventory/list-cores"
+        url = f"{self.credentials.hostname}/inventory/list-cores"
         for organization in organizations:
             cores = self.do_request(
                 url=url,
