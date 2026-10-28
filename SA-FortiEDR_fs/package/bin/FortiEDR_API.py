@@ -170,7 +170,7 @@ class FortiEDRAPI:
                 {**request_params, "applicationControl": "true"},
                 {**request_params, "archived": "true"},
             ]
-            endpoint = "/management-rest/events/list-events"
+            endpoint = "/events/list-events"
 
             error_counter = 0
             for params in fetches:
@@ -193,7 +193,7 @@ class FortiEDRAPI:
         return results
 
     def fetch_exceptions(self, start_date: datetime):
-        url = self.credentials.hostname + "/management-rest/exceptions/list-exceptions"
+        url = self.credentials.hostname + "/exceptions/list-exceptions"
         organizations = self.credentials.organizations
         from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
         self.logger.info(f"Fetching exceptions that were created after {from_time}")
