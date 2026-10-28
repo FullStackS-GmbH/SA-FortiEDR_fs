@@ -1,10 +1,9 @@
 import json
 import logging
 
-from FortiEDR_API import FortiEDRAPI, get_fortiedr_account
 from solnlib import conf_manager, log
+from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
-
 
 ADDON_NAME = "SA-FortiEDR_fs"
 
@@ -25,7 +24,7 @@ def validate_input(definition: smi.ValidationDefinition):
     return
 
 
-def stream_events(inputs: smi.InputDefinition, ew: smi.EventWriter):
+def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
     for input_name, input_item in inputs.inputs.items():
         normalized_input_name = input_name.split("/")[-1]
         logger = logger_for_input(normalized_input_name)
@@ -43,26 +42,21 @@ def stream_events(inputs: smi.InputDefinition, ew: smi.EventWriter):
                 session_key, input_item.get("account"), logger
             )
             forti_api = FortiEDRAPI(fortiedr_account, logger)
-
             data = get_data_from_api(logger, forti_api)
             sourcetype = "FortiEDR:Inventory"
-            counter = 0
-            for result in data:
-                inventory = json.loads(result)
-                for item in inventory:
-                    counter += 1
-                    ew.write_event(
-                        smi.Event(
-                            data=json.dumps(item, ensure_ascii=False, default=str),
-                            index=input_item.get("index"),
-                            sourcetype=sourcetype,
-                        )
+            for line in data:
+                event_writer.write_event(
+                    smi.Event(
+                        data=json.dumps(line, ensure_ascii=False, default=str),
+                        index=input_item.get("index"),
+                        sourcetype=sourcetype,
                     )
+                )
             log.events_ingested(
                 logger,
                 input_name,
                 sourcetype,
-                counter,
+                len(data),
                 input_item.get("index"),
                 account=input_item.get("account"),
             )
@@ -72,5 +66,5 @@ def stream_events(inputs: smi.InputDefinition, ew: smi.EventWriter):
                 logger,
                 e,
                 "FortiEDR Inventory Exception",
-                msg_before=f"Exception raised while ingesting data for {input_name}: ",
+                msg_before=f"Exception raised while ingesting data for {normalized_input_name}: ",
             )

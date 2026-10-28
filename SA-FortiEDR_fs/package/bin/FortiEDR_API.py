@@ -89,6 +89,66 @@ class FortiEDRAPI:
                 return None
         return results
 
+    def fetch_aggregators(self):
+        organizations = self.credentials.organizations
+        results = []
+        url = self.credentials.hostname + "/inventory/list-aggregators"
+        for organization in organizations:
+            aggregators = self.do_request(
+                url=url,
+                inputParams={"organization": organization},
+            )
+            if aggregators[0]:
+                results.append(aggregators[1].text)
+            else:
+                self.logger.error(f"There was an error: {aggregators[1]}")
+                return None
+        return results
+
+    def fetch_cores(self):
+        organizations = self.credentials.organizations
+        results = []
+        url = self.credentials.hostname + "/inventory/list-cores"
+        for organization in organizations:
+            cores = self.do_request(
+                url=url,
+                inputParams={"organization": organization},
+            )
+            if cores[0]:
+                results.append(cores[1].text)
+            else:
+                self.logger.error(f"There was an error: {cores[1]}")
+                return None
+        return results
+
+    def fetch_repositories(self):
+        results = []
+        repositories = self.doPagedRequest(
+            endpoint="/inventory/list-repositories",
+            inputParams={},
+        )
+        if repositories[0]:
+            results.append(repositories[1])
+        else:
+            self.logger.error(f"There was an error: {repositories[1]}")
+            return None
+        return results
+
+    def fetch_system_summary(self):
+        organizations = self.credentials.organizations
+        results = []
+        for organization in organizations:
+            collectors = self.doPagedRequest(
+                endpoint="/admin/list-system-summary",
+                inputParams={"organization": organization},
+            )
+            if collectors[0]:
+                results.append(collectors[1])
+            else:
+                self.logger.error(f"There was an error: {collectors[1]}")
+                return None
+        return results
+
     def fetch_events(self, start_date: datetime, end_date: datetime):
         organizations = self.credentials.organizations or []
         from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
@@ -128,6 +188,30 @@ class FortiEDRAPI:
             if error_counter == len(fetches):
                 return None
 
+        return results
+
+    def fetch_exceptions(self, start_date: datetime):
+        url = self.credentials.hostname + "/exceptions/list-exceptions"
+        organizations = self.credentials.organizations
+        # self.helper.delete_check_point("forti_last_fetched_exceptions")
+        from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
+        self.logger.info(f"Fetching exceptions that were created after {from_time}")
+        results = []
+        for organization in organizations:
+            collectors_events = self.do_request(
+                url=url,
+                inputParams={
+                    "organization": organization,
+                    "createdAfter": from_time,
+                },
+            )
+            if collectors_events[0]:
+                results.append(collectors_events[1].text)
+            else:
+                self.logger.error(
+                    f"There was an error with fetching the exceptions: {collectors_events[1]}"
+                )
+                return None
         return results
 
     def doPagedRequest(

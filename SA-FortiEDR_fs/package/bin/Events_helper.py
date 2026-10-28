@@ -63,7 +63,7 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 )
             end_date = datetime.now(tz=UTC)
             data = get_data_from_api(logger, forti_api, start_date, end_date)
-            sourcetype = "FortiEDR:Event"
+            sourcetype = "FortiEDR:Events"
             for line in data:
                 event_writer.write_event(
                     smi.Event(
@@ -87,5 +87,5 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 logger,
                 e,
                 "FortiEDR Event Exception",
-                msg_before="Exception raised while ingesting data for demo_input: ",
+                msg_before=f"Exception raised while ingesting data for {normalized_input_name}: ",
             )

@@ -1,19 +1,92 @@
 import json
+import logging
 
+from solnlib import conf_manager, log
+from solnlib.modular_input import checkpointer
+from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
+from datetime import datetime, timedelta, UTC
+
+ADDON_NAME = "SA-FortiEDR_fs"
+
+
+def logger_for_input(input_name: str) -> logging.Logger:
+    return log.Logs().get_logger(f"{ADDON_NAME.lower()}_{input_name}")
+
+
+def get_data_from_api(
+    logger: logging.Logger,
+    forti_api: FortiEDRAPI,
+    start_date: datetime,
+):
+    logger.info("Getting Exception data via FortiEDR API")
+    return forti_api.fetch_exceptions(start_date)
 
 
 def validate_input(definition: smi.ValidationDefinition):
     return
 
 
-def stream_events(inputs: smi.InputDefinition, ew: smi.EventWriter):
-    input_items = [{"count": len(inputs.inputs)}]
+def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
     for input_name, input_item in inputs.inputs.items():
-        input_item["name"] = input_name
-        input_items.append(input_item)
-    event = smi.Event(
-        data=json.dumps(input_items),
-        sourcetype="Exceptions",
-    )
-    ew.write_event(event)
+        normalized_input_name = input_name.split("/")[-1]
+        logger = logger_for_input(normalized_input_name)
+        try:
+            session_key = inputs.metadata["session_key"]
+            log_level = conf_manager.get_log_level(
+                logger=logger,
+                session_key=session_key,
+                app_name=ADDON_NAME,
+                conf_name="sa-fortiedr_fs_settings",
+            )
+            logger.setLevel(log_level)
+            log.modular_input_start(logger, normalized_input_name)
+            checkpoint = checkpointer.KVStoreCheckpointer(
+                normalized_input_name, session_key, ADDON_NAME
+            )
+            fortiedr_account = get_fortiedr_account(
+                session_key, input_item.get("account"), logger
+            )
+            forti_api = FortiEDRAPI(fortiedr_account, logger)
+            start_date_checkpointed = str(
+                checkpoint.get("forti_last_fetched_exceptions")
+            )
+            if start_date_checkpointed is None:
+                if input_item.get("start_date") is None:
+                    start_date = datetime.now(tz=UTC) - timedelta(days=30)
+                else:
+                    start_date = datetime.strptime(
+                        input_item.get("startDate"), "%Y-%m-%d"
+                    ).replace(tzinfo=UTC)
+            else:
+                start_date = datetime.fromtimestamp(
+                    float(start_date_checkpointed), tz=UTC
+                )
+            end_date = datetime.now(tz=UTC)
+            data = get_data_from_api(logger, forti_api, start_date)
+            sourcetype = "FortiEDR:Exceptions"
+            for line in data:
+                event_writer.write_event(
+                    smi.Event(
+                        data=json.dumps(line, ensure_ascii=False, default=str),
+                        index=input_item.get("index"),
+                        sourcetype=sourcetype,
+                    )
+                )
+            log.events_ingested(
+                logger,
+                input_name,
+                sourcetype,
+                len(data),
+                input_item.get("index"),
+                account=input_item.get("account"),
+            )
+            checkpoint.update("forti_last_fetched_exceptions", end_date.timestamp())
+            log.modular_input_end(logger, normalized_input_name)
+        except Exception as e:
+            log.log_exception(
+                logger,
+                e,
+                "FortiEDR Exception Exception",
+                msg_before=f"Exception raised while ingesting data for {normalized_input_name}: ",
+            )
