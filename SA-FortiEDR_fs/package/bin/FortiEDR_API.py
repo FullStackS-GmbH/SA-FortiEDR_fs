@@ -170,20 +170,15 @@ class FortiEDRAPI:
                 {**request_params, "applicationControl": "true"},
                 {**request_params, "archived": "true"},
             ]
-            endpoint = "/events/list-events"
-
+            url = f"{self.credentials.hostname}/events/list-events"
             error_counter = 0
             for params in fetches:
-                status, payload = self.do_request(endpoint, params)
+                status, payload = self.do_request(url, params)
                 if status:
                     results.extend(payload if isinstance(payload, list) else [payload])
                 else:
                     self.logger.error(
-                        "There was an error with fetching Events for organization=%s endpoint=%s params=%s error=%s",
-                        organization,
-                        endpoint,
-                        json.dumps(params, sort_keys=True, default=str),
-                        payload,
+                        f"There was an error with fetching Events for organization={organization} url={url} params={json.dumps(params, sort_keys=True, default=str)} error={payload}"
                     )
                     error_counter += 1
 

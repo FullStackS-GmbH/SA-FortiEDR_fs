@@ -43,20 +43,30 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             )
             forti_api = FortiEDRAPI(fortiedr_account, logger)
             data = get_data_from_api(logger, forti_api)
+            counter = 0
             sourcetype = "FortiEDR:Repositories"
-            for line in data:
-                event_writer.write_event(
-                    smi.Event(
-                        data=json.dumps(line, ensure_ascii=False, default=str),
-                        index=input_item.get("index"),
-                        sourcetype=sourcetype,
+            for result in data:
+                try:
+                    repositories = json.loads(result)
+                except Exception as e:
+                    logger.error(f"Failed to parse result: {result}, error: {e}")
+                    continue
+                for repository in repositories:
+                    counter += 1
+                    event_writer.write_event(
+                        smi.Event(
+                            data=json.dumps(
+                                repository, ensure_ascii=False, default=str
+                            ),
+                            index=input_item.get("index"),
+                            sourcetype=sourcetype,
+                        )
                     )
-                )
             log.events_ingested(
                 logger,
                 input_name,
                 sourcetype,
-                len(data),
+                counter,
                 input_item.get("index"),
                 account=input_item.get("account"),
             )
