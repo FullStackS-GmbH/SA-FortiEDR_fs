@@ -175,7 +175,7 @@ class FortiEDRAPI:
             for params in fetches:
                 status, payload = self.do_request(url, params)
                 if status:
-                    results.extend(payload if isinstance(payload, list) else [payload])
+                    results.append(payload.text)
                 else:
                     self.logger.error(
                         f"There was an error with fetching Events for organization={organization} url={url} params={json.dumps(params, sort_keys=True, default=str)} error={payload}"

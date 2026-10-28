@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<nav color="transparent">
+    <view name="inputs" icon="cylinderindex"/>
+    <view name="configuration" icon="cog"/>
+    <view name="dashboard" icon="chartpanels"/>
+    <view name="search"/>
+</nav>
