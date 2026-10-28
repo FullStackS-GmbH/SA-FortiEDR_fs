@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 from requests.auth import HTTPBasicAuth
 
+import curlify
 import requests
 from solnlib import conf_manager
 
@@ -282,6 +283,7 @@ class FortiEDRAPI:
             )
             if response.status_code != 200:
                 http_code_str = requests.status_codes._codes[response.status_code][0]
+                self.logger.error(curlify.to_curl(response.request))
                 self.logger.error(response.text)
                 try:
                     errDict = json.loads(response.text)
