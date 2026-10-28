@@ -64,20 +64,24 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 start_date = datetime.now(tz=UTC) - timedelta(days=30)
             end_date = datetime.now(tz=UTC)
             data = get_data_from_api(logger, forti_api, start_date, end_date)
+            counter = 0
             sourcetype = "FortiEDR:Events"
             for line in data:
-                event_writer.write_event(
-                    smi.Event(
-                        data=json.dumps(line, ensure_ascii=False, default=str),
-                        index=input_item.get("index"),
-                        sourcetype=sourcetype,
+                events = json.loads(line)
+                for event in events:
+                    event_writer.write_event(
+                        smi.Event(
+                            data=json.dumps(event, ensure_ascii=False, default=str),
+                            index=input_item.get("index"),
+                            sourcetype=sourcetype,
+                        )
                     )
-                )
+                    counter += 1
             log.events_ingested(
                 logger,
                 input_name,
                 sourcetype,
-                len(data),
+                counter,
                 input_item.get("index"),
                 account=input_item.get("account"),
             )
