@@ -60,6 +60,7 @@ class FortiEDRCredentials:
             if hostname.startswith("https://")
             else "https://" + hostname
         )
+        self.hostname = f"{self.hostname}/management-rest"
         self.organizations = organizations
 
     def __getattr__(self, name):
@@ -192,9 +193,8 @@ class FortiEDRAPI:
         return results
 
     def fetch_exceptions(self, start_date: datetime):
-        url = self.credentials.hostname + "/exceptions/list-exceptions"
+        url = self.credentials.hostname + "/management-rest/exceptions/list-exceptions"
         organizations = self.credentials.organizations
-        # self.helper.delete_check_point("forti_last_fetched_exceptions")
         from_time = start_date.strftime("%Y-%m-%d %H:%M:%S")
         self.logger.info(f"Fetching exceptions that were created after {from_time}")
         results = []
