@@ -1,7 +1,7 @@
 import json
 import logging
-import traceback
 from datetime import datetime
+from http import HTTPStatus
 from typing import Any
 from requests.auth import HTTPBasicAuth
 
@@ -223,8 +223,6 @@ class FortiEDRAPI:
         should_continue = True
 
         fullResponse = ""
-        responseStatus = True
-
         try:
             while should_continue:
                 input_params["pageNumber"] = pagingIndex
@@ -249,19 +247,19 @@ class FortiEDRAPI:
                         # make it a valid json again
                         fullResponse += ","
                 else:
-                    should_continue = False
+                    return False, response
 
                 if should_continue:
                     pagingIndex += 1
 
-        except Exception:
-            self.logger.error(traceback.format_exc())
-            responseStatus = False
+        except Exception as exc:
+            self.logger.exception("Failed to process paginated response from %s", url)
+            return False, str(exc)
 
         # we return the last response back, but with the text of
         # the entire response
         fullResponse = "[" + fullResponse.rstrip(",") + "]"
-        return responseStatus, fullResponse
+        return True, fullResponse
 
     def do_request(self, url: str, inputParams: dict):
         """
@@ -276,20 +274,38 @@ class FortiEDRAPI:
                 auth=self.credentials.auth,
                 verify=False,
             )
-            if response.status_code != 200:
-                http_code_str = requests.status_codes._codes[response.status_code][0]
-                self.logger.error(curlify.to_curl(response.request))
-                self.logger.error(response.text)
-                try:
-                    errDict = json.loads(response.text)
-                    responseError = errDict["errorMessage"]
-                except Exception:
-                    responseError = "unknown"
-                return (
-                    False,
-                    f"Error: HTTP status {response.status_code} - {http_code_str}, response error {responseError}",
-                )
-            else:
-                return True, response
-        except Exception as e:
-            return False, str(e)
+        except requests.RequestException as exc:
+            self.logger.error("Request to %s failed: %s", url, exc)
+            return False, str(exc)
+
+        if response.status_code == 200:
+            return True, response
+
+        try:
+            http_code_str = HTTPStatus(response.status_code).phrase
+        except ValueError:
+            http_code_str = response.reason or "Unknown status"
+
+        safe_request = response.request.copy()
+        if "Authorization" in safe_request.headers:
+            safe_request.headers["Authorization"] = "[REDACTED]"
+        self.logger.error(
+            "HTTP request failed: status=%s reason=%s curl=%s response=%s",
+            response.status_code,
+            http_code_str,
+            curlify.to_curl(safe_request),
+            response.text,
+        )
+        try:
+            error_body = json.loads(response.text)
+        except json.JSONDecodeError:
+            error_body = None
+        response_error = (
+            error_body.get("errorMessage", "unknown")
+            if isinstance(error_body, dict)
+            else "unknown"
+        )
+        return (
+            False,
+            f"Error: HTTP status {response.status_code} - {http_code_str}, response error {response_error}",
+        )
