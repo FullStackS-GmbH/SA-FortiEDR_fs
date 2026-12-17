@@ -15,4 +15,4 @@ splunkbase:
       - 8.x
       - 6.x
       - 5.x
-    make-visible: 0
+    make-visible: true

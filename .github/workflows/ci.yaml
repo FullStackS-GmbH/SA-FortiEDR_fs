@@ -36,7 +36,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: FullStackS-GmbH/splunk-workflows/.github/workflows/publish.yaml@v1.6.9
+    uses: FullStackS-GmbH/sp  lunk-workflows/.github/workflows/publish.yaml@v1.6.9
     with:
       VERSION: ${{ needs.semver.outputs.version }}
     secrets: inherit
