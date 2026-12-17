@@ -50,7 +50,7 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             )
             forti_api = FortiEDRAPI(fortiedr_account, logger)
 
-            start_date_checkpointed = checkpoint.get("forti_last_fetched_exceptions")
+            start_date_checkpointed = checkpoint.get("forti_last_fetched_events")
             configured_start_date = input_item.get("startDate")
             if start_date_checkpointed is not None:
                 start_date = datetime.fromtimestamp(
