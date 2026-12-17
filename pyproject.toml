@@ -20,11 +20,12 @@ dev = [
     "pip>=26.1.2",
     "pytest>=9.1.1",
     "yamllint>=1.38.0",
+    "splunk-appinspect>=4.4.1",
 ]
 
 [pytest]
 minversion = "6.0.0"
 addopts = ["-ra", "-q"]
 testpaths = [
-    "SA-Exoscale_fs/package/bin",
+    "SA-FortiEDR_fs/package/bin",
 ]
