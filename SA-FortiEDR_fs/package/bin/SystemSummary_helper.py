@@ -1,8 +1,8 @@
 import json
 import logging
 
+from FortiEDR_API import FortiEDRAPI, get_fortiedr_account
 from solnlib import conf_manager, log
-from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
 
 ADDON_NAME = "SA-FortiEDR_fs"
@@ -48,7 +48,7 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             for result in data:
                 try:
                     system_summary = json.loads(result)
-                except Exception as e:
+                except json.JSONDecodeError as e:
                     logger.error(f"Failed to parse result: {result}, error: {e}")
                     continue
                 for line in system_summary:
@@ -69,10 +69,9 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
                 account=input_item.get("account"),
             )
             log.modular_input_end(logger, normalized_input_name)
-        except Exception as e:
-            log.log_exception(
-                logger,
-                e,
-                "FortiEDR System Summary Exception",
-                msg_before=f"Exception raised while ingesting data for {normalized_input_name}: ",
+        except Exception:
+            logger.exception(
+                'exc_l="FortiEDR System Summary Exception" '
+                "Exception raised while ingesting data for %s:",
+                normalized_input_name,
             )

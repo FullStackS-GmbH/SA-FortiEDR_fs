@@ -1,5 +1,5 @@
-from os.path import sep
 from os import remove
+from os.path import sep
 
 
 def additional_packaging(ta_name=None):

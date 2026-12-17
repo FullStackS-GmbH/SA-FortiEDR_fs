@@ -3,10 +3,10 @@ import logging
 from datetime import datetime
 from http import HTTPStatus
 from typing import Any
-from requests.auth import HTTPBasicAuth
 
 import curlify
 import requests
+from requests.auth import HTTPBasicAuth
 from solnlib import conf_manager
 
 ADDON_NAME = "SA-FortiEDR_fs"

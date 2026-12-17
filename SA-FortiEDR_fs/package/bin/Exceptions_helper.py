@@ -1,11 +1,11 @@
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 
+from FortiEDR_API import FortiEDRAPI, get_fortiedr_account
 from solnlib import conf_manager, log
 from solnlib.modular_input import checkpointer
-from FortiEDR_API import get_fortiedr_account, FortiEDRAPI
 from splunklib import modularinput as smi
-from datetime import datetime, timedelta, UTC
 
 ADDON_NAME = "SA-FortiEDR_fs"
 
@@ -86,10 +86,9 @@ def stream_events(inputs: smi.InputDefinition, event_writer: smi.EventWriter):
             )
             checkpoint.update("forti_last_fetched_exceptions", end_date.timestamp())
             log.modular_input_end(logger, normalized_input_name)
-        except Exception as e:
-            log.log_exception(
-                logger,
-                e,
-                "FortiEDR Exception Exception",
-                msg_before=f"Exception raised while ingesting data for {normalized_input_name}: ",
+        except Exception:
+            logger.exception(
+                'exc_l="FortiEDR Exception Exception" '
+                "Exception raised while ingesting data for %s:",
+                normalized_input_name,
             )
